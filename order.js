@@ -223,6 +223,7 @@
           field('ofMethod', 'Delivery method', '<select id="ofMethod" name="method"><option value=""' + (form.method ? '' : ' selected') + ' disabled>Choose delivery method</option>' +
             METHODS.map(function (o) { return '<option' + (form.method === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>') +
           '<p class="order-total-note" id="ofMethodNote">' + methodNote() + '</p>' +
+          '<p class="order-total-note order-mix-note" id="ofMixNote" data-testid="mix-note"' + (mixNote() ? '' : ' hidden') + '>' + esc(mixNote()) + '</p>' +
           '<fieldset class="order-addr"' + (form.method === METHODS[2] ? ' hidden' : '') + '><legend>Delivery address</legend>' +
             field('ofStreet', 'Street address', '<input id="ofStreet" name="street" autocomplete="address-line1" placeholder="123 Main Street" value="' + esc(form.street) + '">') +
             field('ofUnit', 'Unit / apt (optional)', '<input id="ofUnit" name="unit" autocomplete="address-line2" placeholder="Unit 4" value="' + esc(form.unit) + '">') +
@@ -333,6 +334,25 @@
         ? 'In-person delivery is ' + money(DELIVERY_FEE) + ', for ' + AREA_TEXT + ' only. Anywhere else? Choose Express mail.'
         : 'In-person delivery (' + money(DELIVERY_FEE) + ') is for ' + AREA_TEXT + ' only. Everywhere else: Express mail.';
   }
+  // Mixing / pen loading note (owner 11 Dec 2026). Vials can't be mailed mixed: services are for in-person delivery and pick-up only.
+  var RECON_KEY = 'reconstitution service|', PENLOAD_KEY = 'pen loading|';
+  function svcInCart() { return items().some(function (it) { var k = (it.name + '|' + it.strength).toLowerCase(); return k === RECON_KEY || k === PENLOAD_KEY; }); }
+  // Rows in Kits & Supplies and Services are not vials.
+  var NONVIAL = {};
+  Array.prototype.forEach.call(main.querySelectorAll('[aria-labelledby=sec-supplies] .price-row, [aria-labelledby=sec-services] .price-row'), function (row) { var i = rowInfo(row); if (i) NONVIAL[i.key] = true; });
+  function readyReminder() {
+    var r = live[RECON_KEY], p = live[PENLOAD_KEY];
+    if (!r || !p || form.method === METHODS[1] || !form.method) return '';
+    var keys = items().map(function (it) { return (it.name + '|' + it.strength).toLowerCase(); });
+    if (keys.indexOf(RECON_KEY) >= 0 || !keys.some(function (k) { return !NONVIAL[k]; })) return '';
+    return 'Want your vials ready to use? We can mix them for ' + money(r.price) + ' per vial, and load them into your pen for another ' + money(p.price) + ' per vial (your own pen is fine). Just tell us when we confirm your order.';
+  }
+  function mixNote() {
+    var r = live[RECON_KEY], p = live[PENLOAD_KEY];
+    if (!r || !p) return '';
+    if (form.method === METHODS[1]) return 'Vials are mailed unmixed (they can’t be mailed mixed). Reconstitution and Pen loading are for in-person delivery and pick-up only.';
+    return 'Want your vials ready to use? Add Reconstitution service (' + money(r.price) + ' per vial), and Pen loading (' + money(p.price) + ' per vial) to have it loaded into your pen. Your own pen is fine. In-person delivery and pick-up only, since vials can’t be mailed mixed.';
+  }
   function field(id, text, control) {
     return '<div class="order-field"><label for="' + id + '">' + text + '</label>' + control + '</div>';
   }
@@ -341,6 +361,7 @@
     form.name = g('ofName'); form.phone = g('ofPhone'); form.email = g('ofEmail');
     form.method = g('ofMethod') || form.method; form.street = g('ofStreet'); form.unit = g('ofUnit'); form.city = g('ofCity'); form.province = g('ofProv') || form.province; form.postal = g('ofPostal'); form.address = fullAddress(); form.notes = g('ofNotes');
     var mn = body.querySelector('#ofMethodNote'); if (mn) mn.textContent = methodNote();
+    var mx = body.querySelector('#ofMixNote'); if (mx) { var mt = mixNote(); mx.textContent = mt; mx.hidden = !mt; }
     var fa = body.querySelector('.order-addr'); if (fa) fa.hidden = form.method === METHODS[2];
     var ot = body.querySelector('#orderTotals'); if (ot) ot.innerHTML = totalsHtml();
     var a = body.querySelector('#ofAck'); form.ack = !!(a && a.checked);
@@ -398,6 +419,7 @@
     if (!pickup && !form.postal.trim()) return 'Please enter your postal code.';
     if (!pickup && !postalOk(form.postal)) return 'That postal code doesn’t look right. It should look like T5K 1A1.';
     if (form.method === METHODS[0] && !inArea(form.postal)) return 'In-person delivery is for ' + AREA_TEXT + ' only. For your postal code, please choose Express mail.';
+    if (form.method === METHODS[1] && svcInCart()) return 'Reconstitution and Pen loading are for in-person delivery and pick-up only (vials can’t be mailed mixed). Please remove them, or choose in-person delivery or pick-up.';
     if (!form.ack) return 'Please tick the research-purposes box.';
     return '';
   }
@@ -453,11 +475,13 @@
 
   function showSent(ref, customerCopy) {
     var summary = totals();
+    var rr = readyReminder();
     body.innerHTML =
       '<div class="order-done">' +
         '<h3>Order received — thank you</h3>' +
         (ref ? '<p>Your order number is <strong>' + esc(ref) + '</strong>.</p>' : '') +
         '<p>We’ll reply to confirm your order and send Interac e-Transfer details.</p>' +
+        (rr ? '<p class="order-mix-note" data-testid="ready-reminder">' + esc(rr) + '</p>' : '') +
         (customerCopy ? '<p>A copy is on its way to <strong>' + esc(form.email.trim()) + '</strong>.</p>' : '') +
         '<div class="order-alt"><button type="button" class="order-link" id="doneClear">Done</button></div>' +
       '</div>';
