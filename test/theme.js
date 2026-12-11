@@ -1,5 +1,5 @@
 (function(){var K='toc-theme',root=document.documentElement;
-function get(){try{return localStorage.getItem(K)==='light'?'light':'dark'}catch(e){return 'dark'}}
+function get(){try{return localStorage.getItem(K)==='dark'?'dark':'light'}catch(e){return 'light'}}
 function apply(t){root.classList.toggle('light',t==='light');var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t==='light'?'#ffffff':'#0a1424');
  var b=document.getElementById('themeBtn');if(!b)return;var next=t==='dark'?'light':'dark';
  b.setAttribute('aria-label',next==='light'?'Switch to light mode':'Switch to dark mode');
