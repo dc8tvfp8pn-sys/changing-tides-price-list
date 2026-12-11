@@ -337,6 +337,16 @@
   // Mixing / pen loading note (owner 11 Dec 2026). Vials can't be mailed mixed: services are for in-person delivery and pick-up only.
   var RECON_KEY = 'reconstitution service|', PENLOAD_KEY = 'pen loading|';
   function svcInCart() { return items().some(function (it) { var k = (it.name + '|' + it.strength).toLowerCase(); return k === RECON_KEY || k === PENLOAD_KEY; }); }
+  // Rows in Kits & Supplies and Services are not vials.
+  var NONVIAL = {};
+  Array.prototype.forEach.call(main.querySelectorAll('[aria-labelledby=sec-supplies] .price-row, [aria-labelledby=sec-services] .price-row'), function (row) { var i = rowInfo(row); if (i) NONVIAL[i.key] = true; });
+  function readyReminder() {
+    var r = live[RECON_KEY], p = live[PENLOAD_KEY];
+    if (!r || !p || form.method === METHODS[1] || !form.method) return '';
+    var keys = items().map(function (it) { return (it.name + '|' + it.strength).toLowerCase(); });
+    if (keys.indexOf(RECON_KEY) >= 0 || !keys.some(function (k) { return !NONVIAL[k]; })) return '';
+    return 'Want your vials ready to use? We can mix them for ' + money(r.price) + ' per vial, and load them into your pen for another ' + money(p.price) + ' per vial (your own pen is fine). Just tell us when we confirm your order.';
+  }
   function mixNote() {
     var r = live[RECON_KEY], p = live[PENLOAD_KEY];
     if (!r || !p) return '';
@@ -465,11 +475,13 @@
 
   function showSent(ref, customerCopy) {
     var summary = totals();
+    var rr = readyReminder();
     body.innerHTML =
       '<div class="order-done">' +
         '<h3>Order received — thank you</h3>' +
         (ref ? '<p>Your order number is <strong>' + esc(ref) + '</strong>.</p>' : '') +
         '<p>We’ll reply to confirm your order and send Interac e-Transfer details.</p>' +
+        (rr ? '<p class="order-mix-note" data-testid="ready-reminder">' + esc(rr) + '</p>' : '') +
         (customerCopy ? '<p>A copy is on its way to <strong>' + esc(form.email.trim()) + '</strong>.</p>' : '') +
         '<div class="order-alt"><button type="button" class="order-link" id="doneClear">Done</button></div>' +
       '</div>';

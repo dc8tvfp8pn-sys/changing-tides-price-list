@@ -205,3 +205,4 @@ body.has-order .warnings { padding-bottom: 150px; }
 .order-addr-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
 .order-addr[hidden] { display: none; }
 .order-mix-note { color: var(--teal); font-weight: 600; }
+.order-done .order-mix-note { color: var(--teal); }
