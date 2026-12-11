@@ -23,6 +23,7 @@
     .brand img { width:44px; height:44px; border-radius:10px; }
     .brand b { letter-spacing:.14em; font-size:1.05rem; }
     .brand small { display:block; color:var(--teal); font-size:.75rem; letter-spacing:.02em; }
+    .back-pl { margin-left:auto; display:inline-flex; align-items:center; min-height:40px; padding:8px 14px; border-radius:999px; border:1px solid var(--teal); color:var(--teal); text-decoration:none; font-weight:600; font-size:.85rem; white-space:nowrap; }
     .waveband { position:relative; height:44px; margin:2px -16px 18px; overflow:hidden; }
     .waveband svg { position:absolute; left:0; bottom:0; width:100%; height:100%; }
     .waveband .w1 path{fill:rgba(34,199,230,.30)} .waveband .w2 path{fill:rgba(1,200,138,.38)} .waveband .w3 path{fill:rgba(11,155,220,.55)} .waveband .w4 path{fill:var(--orange)}
@@ -89,7 +90,7 @@
 </head>
 <body>
   <main class="wrap">
-    <div class="brand"><img src="assets/icon-512-v9.png" alt="Tides of Change logo" /><div><b>TIDES OF CHANGE</b><small>Order desk</small></div></div>
+    <div class="brand"><img src="assets/icon-512-v9.png" alt="Tides of Change logo" /><div><b>TIDES OF CHANGE</b><small>Order desk</small></div><a class="back-pl" href="./index.html" data-testid="back-to-price-list">&larr; Price list</a></div>
     <div class="waveband" aria-hidden="true">
       <svg class="w1" viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0,60 C240,10 480,110 720,60 C960,10 1200,110 1440,60 L1440,120 L0,120 Z"/></svg>
       <svg class="w2" viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0,72 C240,28 480,116 720,72 C960,28 1200,116 1440,72 L1440,120 L0,120 Z"/></svg>
