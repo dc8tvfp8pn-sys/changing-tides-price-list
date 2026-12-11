@@ -78,6 +78,7 @@
     btn.setAttribute('aria-label', q ? (label(info) + ': ' + q + ' in order. Add one more') : ('Add ' + label(info) + ' to order'));
   }
   function paintAll(keepSheet) {
+    syncSvc();
     Array.prototype.forEach.call(document.querySelectorAll('.add-btn'), paintBtn);
     paintBar();
     if (!sheet.hidden && !keepSheet) renderSheet();
@@ -214,6 +215,7 @@
       '<p class="order-sub">Pick your items, add your details, and send. We confirm every order personally.</p>' +
       '<ul class="order-items">' + rows + '</ul>' +
       (t.list.length ?
+        mixBox() +
         '<div class="order-totals" id="orderTotals">' + totalsHtml() + '</div>' +
         ctBlock() +
         '<form class="order-form" id="orderForm" novalidate>' +
@@ -340,6 +342,34 @@
   // Rows in Kits & Supplies and Services are not vials.
   var NONVIAL = {};
   Array.prototype.forEach.call(main.querySelectorAll('[aria-labelledby=sec-supplies] .price-row, [aria-labelledby=sec-services] .price-row'), function (row) { var i = rowInfo(row); if (i) NONVIAL[i.key] = true; });
+  // Easy mixing boxes (owner 11 Dec 2026): Reconstitution and Pen loading follow the vial count.
+  function keyOf(it) { return (it.name + '|' + it.strength).toLowerCase(); }
+  function vialCount() { var n = 0; if (!NONVIAL) return 0; items().forEach(function (it) { if (!NONVIAL[keyOf(it)]) n += it.qty; }); return n; }
+  function setSvc(k, q) { var info = live[k]; if (!info) return; if (q > 0) { if (!cart[k]) cart[k] = { name: info.name, strength: info.strength, price: info.price, qty: 0 }; cart[k].qty = Math.min(MAX_QTY, q); } else delete cart[k]; }
+  function syncSvc() {
+    if (!NONVIAL) return;
+    var v = vialCount();
+    if (cart[RECON_KEY]) setSvc(RECON_KEY, v);
+    if (cart[PENLOAD_KEY]) setSvc(PENLOAD_KEY, cart[RECON_KEY] ? v : 0);
+  }
+  function mixBox() {
+    var r = live[RECON_KEY], p = live[PENLOAD_KEY], v = vialCount();
+    if (!r || !p || !v) return '';
+    var mix = !!cart[RECON_KEY], pen = !!cart[PENLOAD_KEY];
+    return '<div class="order-mixbox" id="ofMixBox"' + (form.method === METHODS[1] ? ' hidden' : '') + '>' +
+      '<label class="order-check"><input type="checkbox" id="ofMix" data-testid="mix-box"' + (mix ? ' checked' : '') + '> <span><strong>Mix my vials</strong> — Reconstitution, ' + money(r.price) + ' per vial (' + v + (v === 1 ? ' vial' : ' vials') + ')</span></label>' +
+      (mix ? '<label class="order-check"><input type="checkbox" id="ofPen" data-testid="pen-box"' + (pen ? ' checked' : '') + '> <span><strong>Also load into my pen</strong> — ' + money(p.price) + ' per vial. Your own pen is fine.</span></label>' : '') +
+      '</div>';
+  }
+  body.addEventListener('change', function (e) {
+    var id = e.target && e.target.id;
+    if (id !== 'ofMix' && id !== 'ofPen') return;
+    capture();
+    var v = vialCount();
+    if (id === 'ofMix') { setSvc(RECON_KEY, e.target.checked ? v : 0); if (!e.target.checked) setSvc(PENLOAD_KEY, 0); }
+    else setSvc(PENLOAD_KEY, e.target.checked && cart[RECON_KEY] ? v : 0);
+    save(); paintAll();
+  });
   function readyReminder() {
     var r = live[RECON_KEY], p = live[PENLOAD_KEY];
     if (!r || !p || form.method === METHODS[1] || !form.method) return '';
@@ -351,7 +381,8 @@
     var r = live[RECON_KEY], p = live[PENLOAD_KEY];
     if (!r || !p) return '';
     if (form.method === METHODS[1]) return 'Vials are mailed unmixed (they can’t be mailed mixed). Reconstitution and Pen loading are for in-person delivery and pick-up only.';
-    return 'Want your vials ready to use? Add Reconstitution service (' + money(r.price) + ' per vial), and Pen loading (' + money(p.price) + ' per vial) to have it loaded into your pen. Your own pen is fine. In-person delivery and pick-up only, since vials can’t be mailed mixed.';
+    if (!vialCount()) return '';
+    return 'Want your vials ready to use? Tick “Mix my vials” above (' + money(r.price) + ' per vial), and “Also load into my pen” (' + money(p.price) + ' per vial) if you like. Your own pen is fine. In-person delivery and pick-up only, since vials can’t be mailed mixed.';
   }
   function field(id, text, control) {
     return '<div class="order-field"><label for="' + id + '">' + text + '</label>' + control + '</div>';
@@ -362,6 +393,7 @@
     form.method = g('ofMethod') || form.method; form.street = g('ofStreet'); form.unit = g('ofUnit'); form.city = g('ofCity'); form.province = g('ofProv') || form.province; form.postal = g('ofPostal'); form.address = fullAddress(); form.notes = g('ofNotes');
     var mn = body.querySelector('#ofMethodNote'); if (mn) mn.textContent = methodNote();
     var mx = body.querySelector('#ofMixNote'); if (mx) { var mt = mixNote(); mx.textContent = mt; mx.hidden = !mt; }
+    var mb = body.querySelector('#ofMixBox'); if (mb) mb.hidden = form.method === METHODS[1];
     var fa = body.querySelector('.order-addr'); if (fa) fa.hidden = form.method === METHODS[2];
     var pl = body.querySelector('label[for=ofPostal]'); if (pl) pl.textContent = form.method === METHODS[0] ? 'Postal code (optional)' : 'Postal code';
     var ot = body.querySelector('#orderTotals'); if (ot) ot.innerHTML = totalsHtml();
