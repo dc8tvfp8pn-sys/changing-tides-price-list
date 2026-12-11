@@ -231,7 +231,7 @@
             '<div class="order-addr-row">' +
               field('ofProv', 'Province', '<select id="ofProv" name="province" autocomplete="address-level1">' +
                 PROVINCES.map(function (o) { return '<option' + (form.province === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>') +
-              field('ofPostal', 'Postal code', '<input id="ofPostal" name="postal" autocomplete="postal-code" autocapitalize="characters" maxlength="7" placeholder="T5K 1A1" value="' + esc(form.postal) + '">') +
+              field('ofPostal', form.method === METHODS[0] ? 'Postal code (optional)' : 'Postal code', '<input id="ofPostal" name="postal" autocomplete="postal-code" autocapitalize="characters" maxlength="7" placeholder="T5K 1A1" value="' + esc(form.postal) + '">') +
             '</div>' +
           '</fieldset>' +
           field('ofNotes', 'Notes (optional)', '<textarea id="ofNotes" name="notes" placeholder="Anything we should know">' + esc(form.notes) + '</textarea>') +
@@ -363,6 +363,7 @@
     var mn = body.querySelector('#ofMethodNote'); if (mn) mn.textContent = methodNote();
     var mx = body.querySelector('#ofMixNote'); if (mx) { var mt = mixNote(); mx.textContent = mt; mx.hidden = !mt; }
     var fa = body.querySelector('.order-addr'); if (fa) fa.hidden = form.method === METHODS[2];
+    var pl = body.querySelector('label[for=ofPostal]'); if (pl) pl.textContent = form.method === METHODS[0] ? 'Postal code (optional)' : 'Postal code';
     var ot = body.querySelector('#orderTotals'); if (ot) ot.innerHTML = totalsHtml();
     var a = body.querySelector('#ofAck'); form.ack = !!(a && a.checked);
   }
@@ -416,9 +417,10 @@
     var pickup = form.method === METHODS[2];
     if (!pickup && !form.street.trim()) return 'Please enter your street address.';
     if (!pickup && !form.city.trim()) return 'Please enter your city.';
-    if (!pickup && !form.postal.trim()) return 'Please enter your postal code.';
-    if (!pickup && !postalOk(form.postal)) return 'That postal code doesn’t look right. It should look like T5K 1A1.';
-    if (form.method === METHODS[0] && !inArea(form.postal)) return 'In-person delivery is for ' + AREA_TEXT + ' only. For your postal code, please choose Express mail.';
+    var inPerson = form.method === METHODS[0]; // owner 11 Dec 2026: postal code optional for in-person delivery
+    if (!pickup && !inPerson && !form.postal.trim()) return 'Please enter your postal code.';
+    if (!pickup && form.postal.trim() && !postalOk(form.postal)) return 'That postal code doesn’t look right. It should look like T5K 1A1.';
+    if (inPerson && form.postal.trim() && !inArea(form.postal)) return 'In-person delivery is for ' + AREA_TEXT + ' only. For your postal code, please choose Express mail.';
     if (form.method === METHODS[1] && svcInCart()) return 'Reconstitution and Pen loading are for in-person delivery and pick-up only (vials can’t be mailed mixed). Please remove them, or choose in-person delivery or pick-up.';
     if (!form.ack) return 'Please tick the research-purposes box.';
     return '';
