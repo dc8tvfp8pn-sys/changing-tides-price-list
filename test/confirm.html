@@ -227,8 +227,8 @@
       receipt_bad_image: 'That photo couldn’t be read — try taking it again.',
       receipt_too_large: 'That photo is too big — try taking it again.',
       too_large: 'That photo is too big — try taking it again.',
-      adjust_amount: 'Check the price adjustment amount.',
-      adjust_below_zero: 'The adjustment can’t bring the total below $0.'
+      adjust_amount: 'Check the price adjustment amount: numbers only, up to 2 decimals (for example 10 or 12.50).',
+      adjust_below_zero: 'The total has to be more than $0. Lower the amount taken off.'
     };
     function problem(t) { $('loading').hidden = true; $('problem').hidden = false; $('problemText').textContent = t; }
 
@@ -257,7 +257,9 @@
     function extra() { var l = order && order.local; return l ? l.delivery + l.fuel : fee(); }
     var removeDelivery = false, adjSign = -1;
     function rmAmt() { return removeDelivery && order && order.local ? order.local.delivery + order.local.fuel : 0; }
-    function adjAmt() { var v = parseFloat($('adj').value); return isFinite(v) && v > 0 ? Math.round(v * 100) / 100 * adjSign : 0; }
+    function adjBad() { var t = $('adj').value.trim(); return t !== '' && !(/^\d{1,5}(\.\d{1,2})?$/.test(t) && parseFloat(t) <= 10000); }
+    function adjAmt() { if (adjBad()) return 0; var v = parseFloat($('adj').value); return isFinite(v) && v > 0 ? Math.round(v * 100) / 100 * adjSign : 0; }
+    function oneLine(t) { return String(t || '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s{2,}/g, ' ').trim(); }
     function original() { return order.subtotal - disc() + extra(); }
     function newTotal() { return Math.round((original() - rmAmt() + adjAmt()) * 100) / 100; }
     function setRm(on) { removeDelivery = on; $('rmYes').setAttribute('aria-pressed', on); $('rmNo').setAttribute('aria-pressed', !on); recalc(); }
@@ -278,7 +280,7 @@
       var changed = rmAmt() > 0 || adjAmt() !== 0;
       $('origRow').hidden = !changed; $('origShow').textContent = money(original()) + ' CAD';
       $('rmRow').hidden = !(rmAmt() > 0); $('rmShow').textContent = '\u2212' + money(rmAmt());
-      var a = adjAmt(), note = $('adjNote').value.trim();
+      var a = adjAmt(), note = oneLine($('adjNote').value);
       $('adjRow').hidden = a === 0; $('adjName').textContent = note ? 'Price adjustment (' + note + ')' : 'Price adjustment';
       $('adjShow').textContent = (a < 0 ? '\u2212' : '+') + money(Math.abs(a));
       $('totalName').textContent = changed ? 'New total due' : 'Total due';
@@ -368,7 +370,7 @@
     function payload(action) {
       var p = { action: action, fee: fee(), payEmail: $('payEmail').value.trim(), autodeposit: autodeposit,
         question: $('q').value.trim(), answer: $('a').value.trim(), eta: $('eta').value.trim(), note: $('note').value.trim(),
-        removeDelivery: removeDelivery, adjust: adjAmt(), adjustNote: $('adjNote').value.trim() };
+        removeDelivery: removeDelivery, adjust: adjAmt(), adjustNote: oneLine($('adjNote').value) };
       if (receipt && action === 'confirm') p.receipt = { b64: receipt.b64, type: receipt.type }; // photo only on the real send
       if (receipt && action === 'preview') p.receiptPreview = true;
       return p;
@@ -392,7 +394,8 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.payEmail)) { $('err').textContent = MSG.pay_email; return; }
       if (order.express && !(p.fee > 0)) { $('err').textContent = MSG.fee_required; return; }
       if (!autodeposit && (!p.question || !p.answer)) { $('err').textContent = MSG.security_qa; return; }
-      if (newTotal() < 0) { $('err').textContent = MSG.adjust_below_zero; return; }
+      if (adjBad()) { $('err').textContent = MSG.adjust_amount; return; }
+      if (newTotal() <= 0) { $('err').textContent = MSG.adjust_below_zero; return; }
       if (!window.confirm('Send the payment request for ' + money(newTotal()) + ' CAD to ' + order.email + '?')) return;
       busy(b, true, 'Sending…');
       call(p).then(function (res) {

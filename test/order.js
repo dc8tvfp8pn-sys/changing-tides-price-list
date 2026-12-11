@@ -494,6 +494,7 @@
         sending = false;
         if (res.ok) return showSent(res.j.ref, res.j.customerCopy);
         if (res.j && res.j.error === 'out_of_area') { var b2 = body.querySelector('[data-testid=order-send]'); if (b2) { b2.disabled = false; b2.textContent = 'Send order'; } var e2 = body.querySelector('#orderError'); if (e2) e2.textContent = 'In-person delivery is for ' + AREA_TEXT + ' only. For your postal code, please choose Express mail.'; return; }
+        if (res.j && (res.j.error === 'service_express' || res.j.error === 'service_qty')) { var b3 = body.querySelector('[data-testid=order-send]'); if (b3) { b3.disabled = false; b3.textContent = 'Send order'; } var e3 = body.querySelector('#orderError'); if (e3) e3.textContent = res.j.error === 'service_express' ? 'Vials can\u2019t be mailed mixed. Please remove mixing and pen loading, or choose in-person delivery or pick-up.' : 'Mixing and pen loading are one per vial. Please lower them to match your vials.'; return; }
         sendFailed();
       })
       .catch(function () { sending = false; sendFailed(); });
