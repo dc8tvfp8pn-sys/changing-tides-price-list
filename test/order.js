@@ -148,6 +148,7 @@
   var body = sheet.querySelector('#orderBody');
   var lastFocus = null;
   var ct = { open: false, busy: false, msg: '', ok: false };
+  var notice = []; // price-list changes found since the page was opened (owner 12 Dec 2026)
   // Edmonton delivery pricing (owner-set). FREE_OVER: items subtotal at/above which delivery + fuel are free; null = never.
   var DELIVERY_FEE = 20, FUEL_FEE = 0, FREE_OVER = null; // owner 10 Oct 2026: no free delivery
   // In-person area (owner 10 Oct 2026): Edmonton to Fort Saskatchewan = Edmonton T5/T6, Sherwood Park/Strathcona T8A-T8H, Fort Saskatchewan T8L.
@@ -212,6 +213,7 @@
     }).join('') : '<li class="order-empty">Nothing added yet. Tap <strong>Add</strong> beside any item on the price list.</li>';
 
     body.innerHTML =
+      noticeHtml() +
       '<p class="order-sub">Pick your items, add your details, and send. We confirm every order personally.</p>' +
       '<ul class="order-items">' + rows + '</ul>' +
       (t.list.length ?
@@ -464,9 +466,83 @@
     var errEl = body.querySelector('#orderError');
     errEl.textContent = err;
     if (err) return;
-    if (ORDER_ENDPOINT && window.fetch) return sendDirect();
+    if (ORDER_ENDPOINT && window.fetch) return checkThenSend();
     openMailApp();
   }
+
+  // ---------- fresh prices (owner 12 Dec 2026) ----------
+  // An old copy of the page can hold old prices. Before sending, compare the cart with today's list.
+  var SNAP = 'toc-order-refresh', LOADED_AT = Date.now(), checking = false;
+  function listFrom(root) {
+    var m = {};
+    Array.prototype.forEach.call(root.querySelectorAll('#pricelist .price-row'), function (row) { var i = rowInfo(row); if (i) m[i.key] = i; });
+    return m;
+  }
+  function changesAgainst(fresh) {
+    var out = [];
+    items().forEach(function (it) {
+      var f = fresh[keyOf(it)];
+      if (!f) out.push(label(it) + ' is no longer on the price list, so we took it out. Add a replacement from the list if you need one.');
+      else if (f.price !== it.price) out.push(label(it) + ' is now ' + money(f.price) + ' (was ' + money(it.price) + ').');
+    });
+    return out;
+  }
+  function applyFresh(fresh) {
+    var ch = changesAgainst(fresh);
+    Object.keys(cart).forEach(function (k) {
+      if (!fresh[k]) { delete cart[k]; return; }
+      cart[k].price = fresh[k].price; cart[k].name = fresh[k].name; cart[k].strength = fresh[k].strength;
+    });
+    return ch;
+  }
+  function noticeHtml() {
+    if (!notice || !notice.length) return '';
+    return '<div class="order-notice" role="alert" data-testid="price-notice"><strong>Our price list was updated since you opened it.</strong> We updated your order:<ul>' +
+      notice.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>Please check your total, then tap Send order again.</div>';
+  }
+  // Reload the page once to get today's list, keeping the cart and form for this tab only.
+  function reloadFresh(open) {
+    try {
+      var last = +sessionStorage.getItem(SNAP + '-at') || 0;
+      if (Date.now() - last < 120000) return false; // at most once every 2 minutes
+      sessionStorage.setItem(SNAP + '-at', String(Date.now()));
+      if (items().length) sessionStorage.setItem(SNAP, JSON.stringify({ cart: cart, form: form, open: !!open, at: Date.now() }));
+      else sessionStorage.removeItem(SNAP);
+    } catch (e) { return false; }
+    location.replace(location.pathname + '?fresh=' + Date.now() + location.hash);
+    return true;
+  }
+  function sendBtn(text, off) {
+    var b = body.querySelector('[data-testid=order-send]');
+    if (b) { b.disabled = !!off; b.textContent = text; }
+  }
+  function checkThenSend() {
+    if (sending || checking) return;
+    checking = true;
+    sendBtn('Checking prices…', true);
+    var done = false;
+    function go() { if (done) return; done = true; checking = false; sendDirect(); }
+    var timer = window.setTimeout(go, 5000); // slow connection: send anyway, the server still checks prices
+    fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (html) {
+        if (done) return;
+        var fresh = html && window.DOMParser ? listFrom(new DOMParser().parseFromString(html, 'text/html')) : {};
+        if (!Object.keys(fresh).length || !changesAgainst(fresh).length) { window.clearTimeout(timer); return go(); }
+        done = true; checking = false; window.clearTimeout(timer);
+        if (reloadFresh(true)) return;
+        notice = applyFresh(fresh); save(); paintAll(); sendBtn('Send order', false);
+      })
+      .catch(function () { window.clearTimeout(timer); go(); });
+  }
+  function staleCheck() {
+    if (document.visibilityState === 'hidden' || sending || checking) return;
+    if (Date.now() - LOADED_AT < 3600000) return; // open for more than an hour
+    if (body.querySelector('#orderForm')) capture();
+    reloadFresh(!sheet.hidden);
+  }
+  document.addEventListener('visibilitychange', staleCheck);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) staleCheck(); });
 
   function openMailApp() {
     var subject = 'Order request — ' + form.name.trim();
@@ -492,7 +568,13 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j && j.ok, j: j || {} }; }); })
       .then(function (res) {
         sending = false;
-        if (res.ok) return showSent(res.j.ref, res.j.customerCopy);
+        if (res.ok) { notice = []; return showSent(res.j.ref, res.j.customerCopy); }
+        if (res.j && res.j.error === 'item_unavailable') { // an item changed on the list: refresh, never the email backup
+          sendBtn('Send order', false);
+          if (reloadFresh(true)) return;
+          var e4 = body.querySelector('#orderError'); if (e4) e4.textContent = 'Our price list was updated. Pull down to refresh the page, then tap Send order again.';
+          return;
+        }
         if (res.j && res.j.error === 'out_of_area') { var b2 = body.querySelector('[data-testid=order-send]'); if (b2) { b2.disabled = false; b2.textContent = 'Send order'; } var e2 = body.querySelector('#orderError'); if (e2) e2.textContent = 'In-person delivery is for ' + AREA_TEXT + ' only. For your postal code, please choose Express mail.'; return; }
         if (res.j && (res.j.error === 'service_express' || res.j.error === 'service_qty')) { var b3 = body.querySelector('[data-testid=order-send]'); if (b3) { b3.disabled = false; b3.textContent = 'Send order'; } var e3 = body.querySelector('#orderError'); if (e3) e3.textContent = res.j.error === 'service_express' ? 'Vials can\u2019t be mailed mixed. Please remove mixing and pen loading, or choose in-person delivery or pick-up.' : 'Mixing and pen loading are one per vial. Please lower them to match your vials.'; return; }
         sendFailed();
@@ -597,5 +679,24 @@
     window.setTimeout(function () { status.classList.remove('visible'); }, 3200);
   }
 
+  var restoreOpen = false;
+  // Back from a fresh-price reload: put the cart and form back, and show what changed.
+  (function restore() {
+    var s = null;
+    try { s = JSON.parse(sessionStorage.getItem(SNAP) || 'null'); sessionStorage.removeItem(SNAP); } catch (e) { s = null; }
+    if (/[?&]fresh=/.test(location.search) && history.replaceState) history.replaceState(null, '', location.pathname + location.hash);
+    if (!s || !s.cart || typeof s.cart !== 'object' || Date.now() - (Number(s.at) || 0) > 600000) return;
+    var back = {};
+    Object.keys(s.cart).forEach(function (k) {
+      var it = s.cart[k];
+      if (it && Number(it.qty) > 0) back[k] = { name: String(it.name || ''), strength: String(it.strength || ''), price: Number(it.price) || 0, qty: Math.max(1, Math.min(MAX_QTY, Math.floor(Number(it.qty)))) };
+    });
+    cart = back;
+    notice = applyFresh(live);
+    if (s.form && typeof s.form === 'object') Object.keys(form).forEach(function (k) { if (typeof s.form[k] === typeof form[k]) form[k] = s.form[k]; });
+    restoreOpen = items().length > 0 && (s.open || notice.length > 0);
+  })();
+
   paintAll();
+  if (restoreOpen) { restoreOpen = false; openSheet(); }
 })();
