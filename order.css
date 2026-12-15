@@ -208,3 +208,7 @@ body.has-order .warnings { padding-bottom: 150px; }
 .order-done .order-mix-note { color: var(--teal); }
 .order-mixbox { margin: 4px 0 14px; padding: 10px 12px; border: 1px solid var(--teal); border-radius: 12px; }
 .order-mixbox .order-check { margin: 6px 0; }
+/* Price list updated notice (owner 12 Dec 2026) */
+.order-notice { margin: 0 0 12px; padding: 12px 14px; font-size: .9rem; line-height: 1.45; color: var(--text); background: var(--navy-800); border: 1px solid var(--navy-line); border-left: 3px solid var(--orange); border-radius: 12px; }
+.order-notice ul { margin: 6px 0; padding-left: 18px; }
+.order-notice li { margin: 2px 0; }
