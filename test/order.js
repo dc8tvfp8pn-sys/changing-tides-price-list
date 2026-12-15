@@ -478,10 +478,11 @@
     Array.prototype.forEach.call(root.querySelectorAll('#pricelist .price-row'), function (row) { var i = rowInfo(row); if (i) m[i.key] = i; });
     return m;
   }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function changesAgainst(fresh) {
     var out = [];
     items().forEach(function (it) {
-      var f = fresh[keyOf(it)];
+      var f = own(fresh, keyOf(it)) ? fresh[keyOf(it)] : null;
       if (!f) out.push(label(it) + ' is no longer on the price list, so we took it out. Add a replacement from the list if you need one.');
       else if (f.price !== it.price) out.push(label(it) + ' is now ' + money(f.price) + ' (was ' + money(it.price) + ').');
     });
@@ -490,7 +491,7 @@
   function applyFresh(fresh) {
     var ch = changesAgainst(fresh);
     Object.keys(cart).forEach(function (k) {
-      if (!fresh[k]) { delete cart[k]; return; }
+      if (!own(fresh, k)) { delete cart[k]; return; }
       cart[k].price = fresh[k].price; cart[k].name = fresh[k].name; cart[k].strength = fresh[k].strength;
     });
     return ch;
