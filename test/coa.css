@@ -1,15 +1,23 @@
 /* ================= VIEW COA (additive module — does not restyle the locked list) ================= */
 
-/* small link under the item name and strength */
+/* small link on the strength line, so rows keep their locked height */
+.price-row .item.has-coa {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 3px;
+}
+.price-row .item.has-coa .name { flex: 0 0 100%; }
+.price-row .item.has-coa .strength { flex: 0 0 auto; }
 .price-row .coa-btn {
   position: relative;
-  align-self: flex-start;
+  flex: 0 0 auto;
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  margin-top: 1px;
-  padding: 4px 0;
+  align-items: baseline;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
   font-family: inherit;
   font-size: .8125rem;            /* 13px, same as the app's View COA link */
   font-weight: 600;
@@ -21,13 +29,13 @@
   border: 0;
   cursor: pointer;
 }
-.price-row .coa-btn::before { content: ""; position: absolute; inset: -6px -10px; }  /* bigger tap area */
-.price-row .coa-btn .coa-ico { flex: 0 0 auto; }
+.price-row .coa-btn::before { content: ""; position: absolute; inset: -13px 0 -13px -10px; }  /* bigger tap area; never reaches the price */
+.price-row .coa-btn .coa-ico { flex: 0 0 auto; align-self: center; width: 14px; height: 14px; }
 .price-row .coa-btn:hover { color: var(--teal); }
-.price-row .coa-btn:focus-visible { outline: 3px solid var(--teal-2); outline-offset: 2px; border-radius: 6px; }
+.price-row .coa-btn:focus-visible { outline: 3px solid var(--teal-2); outline-offset: 3px; border-radius: 6px; }
 
 /* report window (same look as the order sheet) */
-.coa-sheet[hidden] { display: none; }
+.coa-sheet[hidden], .coa-panel [hidden] { display: none; }
 .coa-sheet {
   position: fixed;
   inset: 0;
@@ -99,3 +107,21 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* "Available upon request" note, for items without a report on file yet */
+.coa-request {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  background: var(--teal);
+  border-radius: 999px;
+  text-decoration: none;
+}
+html.light .coa-request { color: #ffffff; }
+.coa-request:hover { filter: brightness(1.06); }
+.coa-request-note { margin: 0; font-size: .875rem; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
