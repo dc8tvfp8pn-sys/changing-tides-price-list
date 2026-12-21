@@ -1,0 +1,101 @@
+/* ================= VIEW COA (additive module — does not restyle the locked list) ================= */
+
+/* small link under the item name and strength */
+.price-row .coa-btn {
+  position: relative;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-top: 1px;
+  padding: 4px 0;
+  font-family: inherit;
+  font-size: .8125rem;            /* 13px, same as the app's View COA link */
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--teal-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.price-row .coa-btn::before { content: ""; position: absolute; inset: -6px -10px; }  /* bigger tap area */
+.price-row .coa-btn .coa-ico { flex: 0 0 auto; }
+.price-row .coa-btn:hover { color: var(--teal); }
+.price-row .coa-btn:focus-visible { outline: 3px solid var(--teal-2); outline-offset: 2px; border-radius: 6px; }
+
+/* report window (same look as the order sheet) */
+.coa-sheet[hidden] { display: none; }
+.coa-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(3, 8, 18, .72);
+}
+.coa-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 18px 18px 28px;
+  background: var(--navy-850);
+  border: 1px solid var(--navy-line);
+  border-top: 2px solid var(--teal);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -10px 40px rgba(0,0,0,.5);
+}
+@media (min-width: 700px) {
+  .coa-sheet { align-items: center; }
+  .coa-panel { border-radius: 20px; max-height: 88vh; }
+}
+/* title and Close stay in view while a long report scrolls */
+.coa-head {
+  position: sticky;
+  top: -18px;                     /* cancels the panel padding so it sits at the very top */
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -18px -18px 0;
+  padding: 18px 18px 8px;
+  background: var(--navy-850);
+}
+.coa-title { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--text); overflow-wrap: break-word; }
+.coa-close {
+  flex: 0 0 auto;
+  width: 40px; height: 40px;
+  font-family: inherit; font-size: 1.3rem; line-height: 1;
+  color: var(--text-2); background: var(--navy-800);
+  border: 1px solid var(--navy-line); border-radius: 50%;
+  cursor: pointer;
+}
+.coa-desc { margin: 0; font-size: .875rem; line-height: 1.45; color: var(--text-2); overflow-wrap: break-word; }
+.coa-img-link { display: block; }
+.coa-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto 1654 / 2339; /* holds the space while the picture loads */
+  background: #ffffff;
+  border: 1px solid var(--navy-line);
+  border-radius: 10px;
+}
+.coa-full {
+  align-self: center;
+  padding: 8px 10px;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--teal-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
